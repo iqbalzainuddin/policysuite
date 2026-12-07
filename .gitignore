@@ -35,3 +35,5 @@ Thumbs.db
 # Test/profiling output
 *.hprof
 jacoco.exec
+# Local-only reference docs (do not commit)
+docs/
