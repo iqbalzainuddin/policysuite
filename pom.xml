@@ -23,6 +23,7 @@
     <!-- Module here -->
     <modules>
         <module>platform/platform-common</module>
+        <module>services/policy-service</module>
     </modules>
 
     <properties>
@@ -32,7 +33,7 @@
 
         <!-- Versions for libraries NOT managed by Spring Boot -->
         <ojdbc.version>23.8.0.25.04</ojdbc.version>
-        <resillience4j.version>2.3.0</resillience4j.version>
+        <resilience4j.version>2.3.0</resilience4j.version>
     </properties>
 
     <!-- dependencyManagement declares versions only, modules opt in without repeating versions -->
