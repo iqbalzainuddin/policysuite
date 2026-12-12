@@ -17,6 +17,10 @@
     <name>policy-service</name>
     <description>Policy administration service</description>
 
+    <properties>
+        <spring-boot.run.skip>false</spring-boot.run.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.iqbalmz</groupId>
