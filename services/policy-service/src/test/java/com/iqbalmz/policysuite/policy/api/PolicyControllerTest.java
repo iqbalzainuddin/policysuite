@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,16 +28,55 @@ class PolicyControllerTest {
                 .content("""
                         {
                             "holderName": "Iqbal",
-                            "premiumAmount": 120.00,
-                            "currency": "USD"
+                            "holderEmail": "iqbal@example.com",
+                            "coverages": [
+                                {"peril": "COLLISION", "limit": 10000.00, "deductible": 500.00}
+                            ],
+                            "premium": 120.00,
+                            "currency": "USD",
+                            "effectiveFrom": "2026-01-01",
+                            "effectiveTo": "2026-12-31"
                         }
                         """))
             .andExpect(status().isCreated())
             .andExpect(header().exists("Location"))
             .andExpect(jsonPath("$.id").isNotEmpty())
             .andExpect(jsonPath("$.holderName").value("Iqbal"))
-            .andExpect(jsonPath("$.premiumAmount").value(120.00))
-            .andExpect(jsonPath("$.currency").value("USD"));
+            .andExpect(jsonPath("$.holderEmail").value("iqbal@example.com"))
+            .andExpect(jsonPath("$.status").value("DRAFT"))
+            .andExpect(jsonPath("$.premium").value(120.00))
+            .andExpect(jsonPath("$.currency").value("USD"))
+            .andExpect(jsonPath("$.coverages[0].peril").value("COLLISION"));
+    }
+
+    @Test
+    void getPolicy_afterCreate_returnsPolicy() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/policies")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "holderName": "John",
+                          "holderEmail": "john@example.com",
+                          "coverages": [
+                            {"peril": "COLLISION", "limit": 10000.00, "deductible": 500.00}
+                          ],
+                          "premium": 120.00,
+                          "currency": "USD",
+                          "effectiveFrom": "2026-01-01",
+                          "effectiveTo": "2026-12-31"
+                        }
+                        """))
+            .andExpect(status().isCreated())
+            .andReturn();
+        
+        String body = result.getResponse().getContentAsString();
+        String id = body.split("\"id\":\"")[1].split("\"")[0];
+
+        mockMvc.perform(get("/api/policies/{id}", id))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(id))
+            .andExpect(jsonPath("$.holderName").value("John"))
+            .andExpect(jsonPath("$.status").value("DRAFT"));
     }
 
     @Test
@@ -46,7 +86,8 @@ class PolicyControllerTest {
                 .content("""
                         {
                             "holderName": "",
-                            "premiumAmount": -1,
+                            "holderEmail": "",
+                            "premium": -1,
                             "currency": ""
                         }
                         """))
@@ -61,28 +102,5 @@ class PolicyControllerTest {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.title").value("Policy not found"))
             .andExpect(jsonPath("$.status").value(404));
-    }
-
-    @Test
-    void getPolicy_afterCreate_returnsPolicy() throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/policies")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {
-                            "holderName": "John",
-                            "premiumAmount": 150.00,
-                            "currency": "EUR"
-                        }
-                        """))
-            .andExpect(status().isCreated())
-            .andReturn();
-        
-        String body = result.getResponse().getContentAsString();
-        String id = body.substring(body.indexOf("\"id\":") + 6, body.indexOf("\"id\":") + 42);
-
-        mockMvc.perform(get("/api/policies/{id}", id))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(id))
-            .andExpect(jsonPath("$.holderName").value("John"));
     }
 }
