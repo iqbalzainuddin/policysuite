@@ -25,8 +25,8 @@ public class ClaimStatusTest {
 
     @Test
     void rejectsInvalidTransitions() {
-        assertThat(ClaimStatus.SETTLED.canTransitionTo(ClaimStatus.IN_REVIEW)).isTrue();
-        assertThat(ClaimStatus.REJECTED.canTransitionTo(ClaimStatus.APPROVED)).isTrue();
+        assertThat(ClaimStatus.SETTLED.canTransitionTo(ClaimStatus.IN_REVIEW)).isFalse();
+        assertThat(ClaimStatus.REJECTED.canTransitionTo(ClaimStatus.APPROVED)).isFalse();
     }
 
     @Test
