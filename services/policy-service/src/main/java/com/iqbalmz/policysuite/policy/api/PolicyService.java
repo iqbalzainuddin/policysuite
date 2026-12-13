@@ -7,7 +7,9 @@ import org.springframework.stereotype.Service;
 import com.iqbalmz.policysuite.common.error.NotFoundException;
 import com.iqbalmz.policysuite.common.id.PolicyId;
 import com.iqbalmz.policysuite.common.money.Money;
+import com.iqbalmz.policysuite.policy.domain.Coverage;
 import com.iqbalmz.policysuite.policy.domain.Policy;
+import com.iqbalmz.policysuite.policy.domain.PolicyHolder;
 import com.iqbalmz.policysuite.policy.repo.PolicyRepository;
 
 @Service
@@ -15,25 +17,50 @@ public class PolicyService {
     private final PolicyRepository policyRepository;
 
     public PolicyService(PolicyRepository policyRepository) {
-        this.policyRepository= policyRepository;
+        this.policyRepository = policyRepository;
     }
 
     private PolicyResponse toResponse(Policy policy) {
         return new PolicyResponse(
             policy.id().value(),
-            policy.holderName(),
-            policy.premiumAmount().amount(),
-            policy.premiumAmount().currency()
+            policy.holder().fullName(),
+            policy.holder().email(),
+            policy.coverages().stream()
+                .map(coverage -> new PolicyResponse.CoverageResponse(
+                    coverage.peril(),
+                    coverage.limit().amount(),
+                    coverage.deductible().amount(),
+                    coverage.limit().currency()
+                ))
+                .toList(),
+            policy.premium().amount(),
+            policy.premium().currency(),
+            policy.effectiveFrom(),
+            policy.effectiveTo(),
+            policy.status().name()
         );
     }
 
     public PolicyResponse create(CreatePolicyRequest request) {
-        Policy policy = new Policy(
+        String currency = request.currency().trim();
+
+        Policy policy = Policy.createDraft(
             PolicyId.newId(),
-            request.holderName().trim(), 
-            new Money(request.premiumAmount(), request.currency().trim())
+            new PolicyHolder(request.holderName(), request.holderEmail()),
+            request.coverages().stream()
+                .map(coverage -> new Coverage(
+                    coverage.peril(),
+                    new Money(coverage.limit(), currency),
+                    new Money(coverage.deductible(), currency)
+                ))
+                .toList(),
+            new Money(request.premium(), currency),
+            request.effectiveFrom(),
+            request.effectiveTo()
         );
+        
         policyRepository.save(policy);
+
         return toResponse(policy);
     }
 
