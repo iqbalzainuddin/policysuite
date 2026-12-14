@@ -13,7 +13,7 @@ import jakarta.validation.constraints.Positive;
 public record CreatePolicyRequest(
     @NotBlank String holderName,
     @NotBlank String holderEmail,
-    @NotEmpty @Valid List<CoverageRequest> coverages,
+    @NotEmpty List<@Valid CoverageRequest> coverages,
     @NotNull @Positive BigDecimal premium,
     @NotBlank String currency,
     @NotNull LocalDate effectiveFrom,
