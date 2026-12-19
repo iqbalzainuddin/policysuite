@@ -55,7 +55,7 @@ class FlywayMigrationTest {
             from information_schema.columns
             where table_schema = 'public'
             and table_name = 'policy'
-            and column_name = 'premium'
+            and column_name = 'premium_amount'
             """,
             String.class
         );
