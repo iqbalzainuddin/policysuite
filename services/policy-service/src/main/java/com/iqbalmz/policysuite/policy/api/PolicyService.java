@@ -3,6 +3,7 @@ package com.iqbalmz.policysuite.policy.api;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.iqbalmz.policysuite.common.error.NotFoundException;
 import com.iqbalmz.policysuite.common.id.PolicyId;
@@ -10,14 +11,15 @@ import com.iqbalmz.policysuite.common.money.Money;
 import com.iqbalmz.policysuite.policy.domain.Coverage;
 import com.iqbalmz.policysuite.policy.domain.Policy;
 import com.iqbalmz.policysuite.policy.domain.PolicyHolder;
-import com.iqbalmz.policysuite.policy.repo.PolicyRepository;
+import com.iqbalmz.policysuite.policy.repo.PolicyJpaRepository;
+import com.iqbalmz.policysuite.policy.repo.PolicyPersistenceMapper;
 
 @Service
 public class PolicyService {
-    private final PolicyRepository policyRepository;
+    private final PolicyJpaRepository policyJpaRepository;
 
-    public PolicyService(PolicyRepository policyRepository) {
-        this.policyRepository = policyRepository;
+    public PolicyService(PolicyJpaRepository policyJpaRepository) {
+        this.policyJpaRepository = policyJpaRepository;
     }
 
     private PolicyResponse toResponse(Policy policy) {
@@ -41,6 +43,7 @@ public class PolicyService {
         );
     }
 
+    @Transactional
     public PolicyResponse create(CreatePolicyRequest request) {
         String currency = request.currency().trim();
 
@@ -59,14 +62,15 @@ public class PolicyService {
             request.effectiveTo()
         );
         
-        policyRepository.save(policy);
+        policyJpaRepository.save(PolicyPersistenceMapper.toEntity(policy));
 
         return toResponse(policy);
     }
 
+    @Transactional(readOnly = true)
     public PolicyResponse get(UUID id) {
-        PolicyId policyId = PolicyId.of(id);
-        Policy policy = policyRepository.findById(policyId)
+        Policy policy = policyJpaRepository.findById(id)
+            .map(PolicyPersistenceMapper::toDomain)
             .orElseThrow(() -> new NotFoundException("Policy not found: " + id));
         return toResponse(policy);
     }
