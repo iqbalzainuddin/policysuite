@@ -61,4 +61,43 @@ class PolicyJpaRepositoryTest {
         assertThat(found.getCreatedAt()).isNotNull();
         assertThat(found.getUpdatedAt()).isNotNull();
     }
+    
+    @Test
+    void incrementsVersionOnUpdate() {
+        Instant now = Instant.now();
+        UUID policyId = UUID.randomUUID();
+        PolicyJpaEntity entity = new PolicyJpaEntity(
+            policyId,
+            "Jane Doe",
+            "jane.doe@example.com",
+            new BigDecimal("120.00"),
+            "USD",
+            LocalDate.of(2026, 1, 1),
+            LocalDate.of(2026, 12, 31),
+            "DRAFT",
+            now,
+            now
+        );
+        
+        entity.addCoverage(new PolicyCoverageJpaEntity(
+            UUID.randomUUID(),
+            "COLLISION",
+            new BigDecimal("10000.00"),
+            new BigDecimal("500.00"),
+            "USD",
+            now,
+            now
+        ));
+
+        PolicyJpaEntity saved = repository.saveAndFlush(entity);
+        assertThat(saved.getVersion()).isNotNull();
+        assertThat(saved.getVersion()).isEqualTo(0L);
+
+        saved.setHolderEmail("jane.updated@example.com");
+        saved.setUpdatedAt(Instant.now());
+        PolicyJpaEntity updated = repository.saveAndFlush(saved);
+
+        assertThat(updated.getVersion()).isEqualTo(1L);
+        assertThat(updated.getHolderEmail()).isEqualTo("jane.updated@example.com");
+    }
 }
