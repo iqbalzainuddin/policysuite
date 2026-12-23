@@ -13,6 +13,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "policy")
@@ -40,6 +41,10 @@ public class PolicyJpaEntity {
 
     @Column(nullable = false, length = 30)
     private String status;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -115,6 +120,10 @@ public class PolicyJpaEntity {
         return status; 
     }
 
+    public Long getVersion() {
+        return version;
+    }
+
     public Instant getCreatedAt() { 
         return createdAt; 
     }
@@ -125,5 +134,37 @@ public class PolicyJpaEntity {
 
     public List<PolicyCoverageJpaEntity> getCoverages() { 
         return coverages; 
+    }
+
+    public void setHolderName(String holderName) {
+        this.holderName = holderName;
+    }
+
+    public void setHolderEmail(String holderEmail) {
+        this.holderEmail = holderEmail;
+    }
+
+    public void setPremiumAmount(BigDecimal premiumAmount) {
+        this.premiumAmount = premiumAmount;
+    }
+
+    public void setPremiumCurrency(String premiumCurrency) {
+        this.premiumCurrency = premiumCurrency;
+    }
+
+    public void setEffectiveFrom(LocalDate effectiveFrom) {
+        this.effectiveFrom = effectiveFrom;
+    }
+
+    public void setEffectiveTo(LocalDate effectiveTo) {
+        this.effectiveTo = effectiveTo;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }
