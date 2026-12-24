@@ -2,10 +2,12 @@ package com.iqbalmz.policysuite.policy.api;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
@@ -29,6 +34,35 @@ class PolicyControllerTest {
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
 
     @Autowired MockMvc mockMvc;
+    @Autowired ObjectMapper objectMapper;
+
+    private JsonNode createPolicyJson(String holderName, BigDecimal premium) throws Exception {
+        String body = """
+            {
+                "holderName": "%s",
+                "holderEmail": "client@example.com",
+                "coverages": [
+                    {
+                        "peril": "COLLISION",
+                        "limit": 10000.00,
+                        "deductible": 500.00
+                    }
+                ],
+                "premium": %s,
+                "currency": "USD",
+                "effectiveFrom": "2026-01-01",
+                "effectiveTo": "2026-12-31"
+            }
+            """.formatted(holderName, premium);
+        
+        String response = mockMvc.perform(post("/api/policies")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+
+        return objectMapper.readTree(response);
+    }
 
     @Test
     void createPolicy_returnsCreated() throws Exception {
@@ -111,5 +145,116 @@ class PolicyControllerTest {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.title").value("Policy not found"))
             .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void updatePolicy_withCurrentVersion_returnsOkAndIncrementVersion() throws Exception {
+        JsonNode created = createPolicyJson("Iqbal", new BigDecimal("120.00"));
+        String id = created.get("id").asString();
+        long version = created.get("version").asLong();
+
+        String updateBody = """
+            {
+                "expectedVersion": %d,
+                "holderName": "Iqbal Updated",
+                "holderEmail": "iqbal.updated@example.com",
+                "coverages": [
+                    {
+                        "peril": "COLLISION",
+                        "limit": 15000.00,
+                        "deductible": 500.00
+                    }
+                ],
+                "premium": 135.50,
+                "currency": "USD",
+                "effectiveFrom": "2026-01-01",
+                "effectiveTo": "2026-12-31"
+            }
+            """.formatted(version);
+
+        mockMvc.perform(put("/api/policies/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(id))
+            .andExpect(jsonPath("$.holderName").value("Iqbal Updated"))
+            .andExpect(jsonPath("$.premium").value(135.50))
+            .andExpect(jsonPath("$.version").value(version + 1));
+    }
+
+    @Test
+    void updatePolicy_withStaleVersion_returnsConflictAndDoesNotOverwrite() throws Exception {
+        JsonNode created = createPolicyJson("Iqbal", new BigDecimal("120.00"));
+        String id = created.get("id").asString();
+        long version = created.get("version").asLong();
+
+        String firstUpdate = """
+            {
+                "expectedVersion": %d,
+                "holderName": "First Winner",
+                "holderEmail": "first@example.com",
+                "coverages": [
+                    {
+                        "peril": "COLLISION",
+                        "limit": 10000.00,
+                        "deductible": 500.00
+                    }
+                ],
+                "premium": 130.00,
+                "currency": "USD",
+                "effectiveFrom": "2026-01-01",
+                "effectiveTo": "2026-12-31"
+            }
+            """.formatted(version);
+
+        mockMvc.perform(put("/api/policies/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(firstUpdate))
+            .andExpect(status().isOk());
+
+        String staleUpdate = firstUpdate
+            .replace("First Winner", "Stale Loser")
+            .replace("130.00", "140.00");
+
+        mockMvc.perform(put("/api/policies/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(staleUpdate))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.title").value("Policy update conflict"))
+            .andExpect(jsonPath("$.status").value(409));
+
+        mockMvc.perform(get("/api/policies/{id}", id))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.holderName").value("First Winner"))
+            .andExpect(jsonPath("$.premium").value(130.00))
+            .andExpect(jsonPath("$.version").value(version + 1));
+    }
+
+    @Test
+    void updatePolicy_unknownId_returnsNotFound() throws Exception {
+        String body = """
+            {
+                "expectedVersion": 0,
+                "holderName": "Nobody",
+                "holderEmail": "nobody@example.com",
+                "coverages": [
+                    {
+                        "peril": "COLLISION",
+                        "limit": 10000.00,
+                        "deductible": 500.00
+                    }
+                ],
+                "premium": 120.00,
+                "currency": "USD",
+                "effectiveFrom": "2026-01-01",
+                "effectiveTo": "2026-12-31"
+            }
+            """;
+
+        mockMvc.perform(put("/api/policies/{id}", UUID.randomUUID())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.title").value("Policy not found"));
     }
 }
