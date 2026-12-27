@@ -14,7 +14,8 @@ public record PolicyResponse(
     String currency,
     LocalDate effectiveFrom,
     LocalDate effectiveTo,
-    String status
+    String status,
+    Long version
 ) {
     public record CoverageResponse(
         String peril,
