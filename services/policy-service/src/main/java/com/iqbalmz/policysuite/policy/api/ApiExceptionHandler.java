@@ -3,6 +3,7 @@ package com.iqbalmz.policysuite.policy.api;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -58,6 +59,16 @@ public class ApiExceptionHandler {
             "Policy was updated by another request; reload and retry"
         );
         problem.setTitle("Policy update conflict");
+        return problem;
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT,
+            "Request violates a data integrity rule"
+        );
+        problem.setTitle("Data integrity violation");
         return problem;
     }
 
