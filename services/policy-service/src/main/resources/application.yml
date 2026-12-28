@@ -1,6 +1,12 @@
 spring:
     application:
         name: policy-service
+    datasource:
+        hikari:
+            maximum-pool-size: 10
+            connection-timeout: 5000
+            max-lifetime: 1800000
+            leak-detection-threshold: 20000
     jpa:
         open-in-view: false
         hibernate:
