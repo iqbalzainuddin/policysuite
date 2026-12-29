@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,6 +79,23 @@ public class PolicyService {
             effectiveFrom,
             effectiveTo
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<PolicyResponse> list(int offset, int limit) {
+        PageRequest page = PageRequest.of(
+            offset / limit,
+            limit,
+            Sort.by(Sort.Direction.DESC, PolicyJpaEntity::getCreatedAt)
+                .and(Sort.by(Sort.Direction.DESC, PolicyJpaEntity::getId))
+        );
+
+        return policyJpaRepository.findAll(page).stream()
+            .map(entity -> toResponse(
+                PolicyPersistenceMapper.toDomain(entity),
+                entity.getVersion()
+            ))
+            .toList();
     }
 
     @Transactional
