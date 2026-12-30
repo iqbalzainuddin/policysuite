@@ -1,0 +1,1 @@
+CREATE INDEX idx_policy_created_at_id ON policy (created_at DESC, id DESC);
