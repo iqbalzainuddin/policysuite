@@ -1,6 +1,7 @@
 package com.iqbalmz.policysuite.policy.api;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -15,7 +16,8 @@ public record PolicyResponse(
     LocalDate effectiveFrom,
     LocalDate effectiveTo,
     String status,
-    Long version
+    Long version,
+    Instant createdAt
 ) {
     public record CoverageResponse(
         String peril,

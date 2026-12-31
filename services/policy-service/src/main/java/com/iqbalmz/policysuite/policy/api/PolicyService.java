@@ -8,10 +8,12 @@ import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.iqbalmz.policysuite.common.error.ConflictException;
 import com.iqbalmz.policysuite.common.error.NotFoundException;
@@ -27,13 +29,14 @@ import com.iqbalmz.policysuite.policy.repo.PolicyPersistenceMapper;
 
 @Service
 public class PolicyService {
+    private static final Instant OPEN_ENDED_TO = Instant.parse("9999-12-31T00:00:00Z");
     private final PolicyJpaRepository policyJpaRepository;
 
     public PolicyService(PolicyJpaRepository policyJpaRepository) {
         this.policyJpaRepository = policyJpaRepository;
     }
 
-    private PolicyResponse toResponse(Policy policy, Long version) {
+    private PolicyResponse toResponse(Policy policy, Long version, Instant createdAt) {
         return new PolicyResponse(
             policy.id().value(),
             policy.holder().fullName(),
@@ -51,7 +54,8 @@ public class PolicyService {
             policy.effectiveFrom(),
             policy.effectiveTo(),
             policy.status().name(),
-            version
+            version,
+            createdAt
         );
     }
 
@@ -82,18 +86,40 @@ public class PolicyService {
     }
 
     @Transactional(readOnly = true)
-    public List<PolicyResponse> list(int offset, int limit) {
-        PageRequest page = PageRequest.of(
-            offset / limit,
-            limit,
-            Sort.by(Sort.Direction.DESC, PolicyJpaEntity::getCreatedAt)
-                .and(Sort.by(Sort.Direction.DESC, PolicyJpaEntity::getId))
-        );
+    public List<PolicyResponse> list(
+        Instant from,
+        Instant to,
+        Instant afterCreatedAt,
+        UUID afterId,
+        int limit
+    ) {
+        if (afterCreatedAt != null & afterId == null) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "afterId is required when afterCreatedAt is provided"
+            );
+        }
 
-        return policyJpaRepository.findAll(page).stream()
-            .map(entity -> toResponse(
-                PolicyPersistenceMapper.toDomain(entity),
-                entity.getVersion()
+        if (afterId != null & afterCreatedAt == null) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "afterCreatedAt is required when afterId is provided"
+            );
+        }
+
+        Instant effectiveFrom = from == null ? Instant.EPOCH : from;
+        Instant effectiveTo = to == null ? OPEN_ENDED_TO : to;
+        Pageable pageable = PageRequest.of(0, limit);
+
+        List<PolicyJpaEntity> policies = afterCreatedAt == null
+            ? policyJpaRepository.findFirstPage(effectiveFrom, effectiveTo, pageable)
+            : policyJpaRepository.findAfter(effectiveFrom, effectiveTo, afterCreatedAt, afterId, pageable);
+        
+        return policies.stream()
+            .map(policy -> toResponse(
+                PolicyPersistenceMapper.toDomain(policy),
+                policy.getVersion(),
+                policy.getCreatedAt()    
             ))
             .toList();
     }
@@ -114,7 +140,7 @@ public class PolicyService {
         PolicyJpaEntity entity = PolicyPersistenceMapper.toEntity(policy);
         PolicyJpaEntity saved =  policyJpaRepository.saveAndFlush(entity);
 
-        return toResponse(policy, saved.getVersion());
+        return toResponse(policy, saved.getVersion(), saved.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -124,7 +150,8 @@ public class PolicyService {
         
         return toResponse(
             PolicyPersistenceMapper.toDomain(policy),
-            policy.getVersion()
+            policy.getVersion(),
+            policy.getCreatedAt()
         );
     }
 
@@ -178,7 +205,7 @@ public class PolicyService {
 
         try {
             PolicyJpaEntity saved = policyJpaRepository.saveAndFlush(policy);
-            return toResponse(PolicyPersistenceMapper.toDomain(saved), saved.getVersion());
+            return toResponse(PolicyPersistenceMapper.toDomain(saved), saved.getVersion(), saved.getCreatedAt());
         } catch (ObjectOptimisticLockingFailureException ex) {
             throw new ConflictException(
                 "Policy was updated by another request; reload and retry"

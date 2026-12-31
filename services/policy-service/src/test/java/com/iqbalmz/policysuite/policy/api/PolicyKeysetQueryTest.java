@@ -54,9 +54,7 @@ public class PolicyKeysetQueryTest {
             SELECT id FROM policy
             WHERE created_at >= '2026-01-01T00:00:00Z'
                 AND created_at < '2027-01-01T00:00:00Z'
-                AND (created_at < '2026-01-01T00:00:20Z'
-                    OR (created_at = '2026-01-01T00:00:20Z'
-                        AND id < '00000000-0000-0000-0000-000000000000'))
+                AND (created_at, id) < ('2026-01-01T00:20:00Z'::timestamptz, '00000000-0000-0000-0000-000000000000'::uuid)
             ORDER BY created_at DESC, id DESC
             LIMIT 20
             """;
@@ -64,8 +62,25 @@ public class PolicyKeysetQueryTest {
         List<String> plan = jdbcTemplate.queryForList("EXPLAIN (ANALYZE, BUFFERS) " + sql, String.class);
         plan.forEach(System.out::println);
 
-        assertThat(plan).anyMatch(line -> line.contains("idx_policy_created_at_id"));
-        assertThat(plan).noneMatch(line -> line.contains("Sort"));
+        assertThat(plan).anyMatch(line -> line.contains("Index Only Scan using idx_policy_created_at_id"));
+        assertThat(plan).noneMatch(line -> line.contains("Seq Scan on policy"));
+        assertThat(plan).noneMatch(line -> line.contains("Sort ("));
+    }
+
+    @Test
+    void afterA_indexWithDeepOffset_plan() {
+        seedPolicies(1500);
+
+        // AFTER A: same SQL as Step 5.1, now with the V3 index present.
+        String sql = """
+                SELECT id FROM policy
+                ORDER BY created_at DESC, id DESC
+                LIMIT 20 OFFSET 1480
+                """;
+
+        List<String> plan = jdbcTemplate.queryForList("EXPLAIN (ANALYZE, BUFFERS) " + sql, String.class);
+        plan.forEach(System.out::println);
+        assertThat(plan).isNotEmpty();
     }
 
     @Test
@@ -111,7 +126,7 @@ public class PolicyKeysetQueryTest {
     void cursorRequiresBothCreatedAtAndId() throws Exception {
         mockMvc.perform(get("/api/policies")
                 .param("afterCreatedAt", "2026-01-01T00:00:00Z"))
-            .andExpect(status().isBadGateway());
+            .andExpect(status().isBadRequest());
     }
 
     private void seedPolicies(int count) {

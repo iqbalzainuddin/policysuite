@@ -1,6 +1,7 @@
 package com.iqbalmz.policysuite.policy.api;
 
 import java.net.URI;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,10 +31,13 @@ public class PolicyController {
 
     @GetMapping
     public List<PolicyResponse> list(
-        @RequestParam(defaultValue = "0") @Min(0) int offset,
+        @RequestParam(required = false) Instant from,
+        @RequestParam(required = false) Instant to,
+        @RequestParam(required = false) Instant afterCreatedAt,
+        @RequestParam(required = false) UUID afterId,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit
     ) {
-        return policyService.list(offset, limit);
+        return policyService.list(from, to, afterCreatedAt, afterId, limit);
     }
     
 
